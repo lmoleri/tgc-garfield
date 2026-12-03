@@ -1,0 +1,54 @@
+{
+  "_comment": "TGC time resolution vs track distance. Run from projects/tgc/timing. Geometry/gas = the existing tgc_sim setup (Ar:CO2 70:30, 1900 V).",
+  "geometry": {
+    "wire_pitch_cm": 0.18,
+    "wire_diameter_um": 50.0,
+    "gap_cm": 0.14,
+    "n_wires": 10,
+    "wire_voltage_V": 1900.0,
+    "reference_wire": 5
+  },
+  "gas": {
+    "gas_file": "../ar70_co2_30_T293_P760_Ee2000_Ef100v-400k_n10_c2_pen.gas",
+    "enable_penning": true,
+    "ion_mobility_file": "IonMobility_CO2+_CO2.txt",
+    "temperature_K": 293.15,
+    "pressure_Torr": 760.0
+  },
+  "track": {
+    "particle": "mu-",
+    "momentum_GeV": 4.0,
+    "delta_electron_transport": true
+  },
+  "scan": {
+    "distances_mm": [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
+    "n_events": 100,
+    "random_seed": 12345
+  },
+  "drift": {
+    "step_um": 2.0,
+    "diffusion": true,
+    "attachment": false,
+    "arrival_tolerance_um": 3.0
+  },
+  "gain": {
+    "mean_gain": 100000.0,
+    "polya_theta": 0.5
+  },
+  "signal": {
+    "avalanche_offset_um": 5.0,
+    "n_template_angles": 16,
+    "ion_max_step_um": 1.0,
+    "template_length_ns": 200.0,
+    "template_dt_ns": 0.002,
+    "window_ns": 150.0,
+    "bin_ns": 0.05,
+    "lowpass_tau_ns": [0.0, 0.5, 2.0, 5.0]
+  },
+  "timing": {
+    "cfd_fraction": 0.2
+  },
+  "output": {
+    "n_waveforms_saved": 3
+  }
+}
