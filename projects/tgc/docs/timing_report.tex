@@ -1,0 +1,441 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../timing/results/scan_2000ev_clusters/}{../timing/results/report_figs/}}
+
+\emergencystretch=2em
+\newcommand{\co}{CO\textsubscript{2}}
+\newcommand{\sixeight}{\sigma_{68}}
+\newcommand{\tfirst}{t_\text{first}}
+\newcommand{\tcfd}{t_\text{CFD}}
+
+\title{Time Resolution of the Thin Gap Chamber\\ versus Muon Track Position}
+\author{TGC Garfield\texttt{++} simulation study}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+This note presents a Garfield\texttt{++} simulation of the intrinsic time resolution of a Thin Gap
+Chamber (TGC) as a function of the distance $d$ between a perpendicular 4~GeV muon track and the nearest
+anode wire, from $d=0$ (track through the wire) to half a wire pitch ($d=0.9$~mm). Primary ionization
+is generated with Heed. Every primary electron is drifted individually with diffusion and receives an
+\emph{independent} Polya-distributed avalanche gain. The signal is the induced current on the wire
+group, built from Ramo single-avalanche templates. The signal time is extracted with a digital
+constant-fraction discriminator (CFD) on the raw current and on band-limited copies, and is compared
+with the ideal first-electron arrival time. In Ar/\co{} 70:30 at 1900~V the core resolution
+$\sixeight$ is 0.6--1.45~ns for the first electron, 0.9--2.0~ns for a CFD on the raw current, and
+1.8--3.2~ns for a CFD after a 2~ns low-pass filter. It is best for tracks 0.5--0.7~mm from the wire and
+degrades both towards the wire and towards half pitch. The time distributions have a long late tail. For
+$d \le 0.8$~mm the tail is shown to come from the random position of the closest ionization cluster.
+In the CFD it is lengthened by small first avalanches. At half pitch it comes instead from transport
+through the low-field region between the wires. The mean signal time rises from about 1.4~ns to
+14~ns across the cell, and all events fall within 24~ns. A comparison with measured data is prepared
+but awaits the reference data set.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction}
+The TGC is a multiwire proportional chamber with a very thin gas gap. A plane of 50~$\mu$m anode
+wires at 1.8~mm pitch sits midway between two cathode planes 1.4~mm away on each side. Because the wire
+pitch is larger than the gap, the electron drift time, and with it the signal time, depends strongly
+on where the charged particle crosses the cell. Its intrinsic time resolution and the maximum
+drift time set how well hits can be assigned to a bunch crossing.
+
+The aim of this study is to map the time resolution against the track position inside a wire cell,
+with a model that keeps the two event-by-event fluctuations that matter most for timing. These are the
+positions of the primary ionization clusters and the avalanche gain of \emph{each} primary electron.
+The existing \texttt{tgc\_sim} program multiplies one simulated avalanche by the number of primaries,
+which removes the gain fluctuations between electrons. The timing study is therefore a separate,
+standalone program (\texttt{projects/tgc/timing/}), which leaves \texttt{tgc\_sim} and its
+configurations unchanged.
+
+\section{Detector and simulation model}
+\label{sec:model}
+
+\subsection{Geometry, field and gas}
+The geometry is that of the existing TGC configuration. Ten wires (diameter 50~$\mu$m, pitch 1.8~mm)
+at $y=0$ are held at $+1900$~V, between grounded cathode planes at $y=\pm1.4$~mm. The field is
+computed analytically (\texttt{ComponentAnalyticField}). The surface field on the wire is
+155.6~kV/cm. The track distance $d$ is measured from wire 5 (at $x=0.9$~mm) towards wire 6, so
+$d=0.9$~mm is the symmetry plane half-way between two wires.
+
+The gas is Ar/\co{} 70:30 at 293~K and 760~Torr. The transport parameters come from the cached
+Magboltz table used by \texttt{tgc\_sim} (10 field points from 100~V/cm to 400~kV/cm,
+$2\times10^7$ collisions). Penning transfer is enabled ($r=0.57$), but it only changes the gain, which
+does not enter the CFD timing (Sec.~\ref{sec:gain}).
+
+\subsection{Primary ionization}
+A 4~GeV $\mu^-$ crosses the gap perpendicular to the cathode planes (along $+y$) at $x=x_\text{wire}+d$.
+TrackHeed generates the ionizing collisions, and delta electrons are transported. On average the track
+gives 9.8 clusters and 23 conduction electrons over the 2.8~mm gap (median deposited energy 430~eV).
+These numbers do not depend on $d$, apart from a slightly lower value at $d=0$, where part of the
+path lies inside the wire. 8 of the 20\,000 tracks (0.04\,\%) produced no electron in the gas. They
+appear as single-gap inefficiency and are excluded from the timing distributions.
+
+\subsection{Electron drift}
+Each conduction electron is drifted to a wire on its own with \texttt{AvalancheMC}, using
+2~$\mu$m steps and gas-table diffusion and no multiplication. This gives its own arrival time
+$t_i$, the wire it reaches, and its arrival angle around that wire. It therefore includes
+longitudinal \emph{and} transverse diffusion, as well as which wire an electron reaches near the
+cell boundary. Attachment is switched off (Sec.~\ref{sec:limits}). With it off, 99.97\,\% of the
+electrons reach a wire.
+
+\subsection{Avalanche gain}
+\label{sec:gain}
+Each arriving electron receives an independent gain drawn from a Polya distribution,
+\begin{equation}
+  P(g) \propto \left(\frac{g}{G}\right)^{\theta} e^{-(1+\theta)g/G},\qquad
+  g \sim \Gamma\!\left(\theta+1,\ \frac{G}{\theta+1}\right),
+\end{equation}
+with $\theta = 0.5$ and $G=10^5$. Without noise or a fixed threshold the CFD time does not depend on
+the overall scale of the signal, so $G$ has no effect on any result here. Only the shape of the
+distribution, i.e.\ $\theta$, matters. The Townsend coefficient of the coarse gas table cannot be used
+to compute $G$ directly (Sec.~\ref{sec:limits}).
+
+\subsection{Induced current}
+The signal is the current induced on all ten wires together, which represents a TGC wire group. A
+single avalanche is described by a template of cumulative induced charge per unit gain, $Q(\tau)$,
+computed with Ramo's theorem from the anode weighting potential $\phi_w$:
+\begin{itemize}
+  \item The avalanche electrons are created at $r_0 = a + 5~\mu$m from the wire axis ($a$ = wire
+        radius) and collected within picoseconds. They contribute an instantaneous step
+        $1-\phi_w(r_0) = 0.037$.
+  \item The positive ion drifts from $r_0$ (\texttt{DriftLineRKF}, 1~$\mu$m maximum step, \co$^+$
+        mobility) and contributes $\phi_w(r_0)-\phi_w(\vec x_\text{ion}(\tau))$. This reaches 0.31
+        after 200~ns.
+\end{itemize}
+Templates are tabulated for 16 arrival angles around the wire, and the nearest one is used for each
+electron. They are almost independent of angle (Fig.~\ref{fig:template}, right). The event current is
+the bin-integrated superposition
+\begin{equation}
+  I_k = \frac{1}{\Delta t}\sum_i g_i\,\bigl[Q(t_{k+1}-t_i) - Q(t_k-t_i)\bigr],
+  \qquad \Delta t = 50~\text{ps},
+\end{equation}
+which is exact for any bin width. There is no electronics response and no noise.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{waveforms_and_template.png}
+  \caption{Left: raw anode current of one event at each of four track distances, normalized to its
+  peak. Every arriving electron produces a narrow spike (the avalanche electrons) on top of a slowly
+  decaying ion current. Right: cumulative induced charge per unit gain of the single-avalanche
+  template for four arrival angles. The step at $t=0$ is the 3.7\,\% electron component, followed by
+  the logarithmic ion signal.}
+  \label{fig:template}
+\end{figure}
+
+\subsection{Timing estimators}
+The signal time is extracted with a digital CFD. It is the first time the signal reaches a fraction
+$f=0.2$ of its maximum in the 150~ns window, with linear interpolation between bin centres. The CFD
+is applied to
+\begin{itemize}
+  \item the raw bin-integrated current, and
+  \item copies passed through an ideal one-pole low-pass filter with $\tau = 0.5$, 2 and 5~ns. This
+        is a minimal stand-in for a finite readout bandwidth, not a model of the real electronics.
+\end{itemize}
+The arrival time of the first electron, $\tfirst$, is stored as the ideal limit that no
+discriminator on the summed signal can beat. Two measures of resolution are quoted: the RMS, and
+$\sixeight$, the half-width of the central 68\,\% interval. $\sixeight$ is the robust core width and
+equals $\sigma$ for a Gaussian. Statistical errors are bootstrap estimates. Time zero is the muon
+crossing.
+
+Figure~\ref{fig:shaping} shows why the choice of input matters. The raw current is a series of
+$\sim$50~ps spikes, one per avalanche, so its maximum is set by the largest single avalanche. The
+filtered signals instead build up as the ion tails of successive avalanches pile up. Their maximum
+then reflects the total collected charge, and the 20\,\% level is reached only after several
+avalanches.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{event_shaping.png}
+  \caption{One event at $d=0.6$~mm: the raw current and its low-pass filtered copies, each normalized
+  to its own peak. Dotted lines mark the CFD times and the dashed line the 20\,\% level. In this event
+  all estimators fire on the first avalanche. In events where the first avalanche is small, the
+  filtered estimators fire later.}
+  \label{fig:shaping}
+\end{figure}
+
+\section{Results}
+All results use 2000 events per track position. The run with the 100 events per point originally
+requested gives the same picture with larger errors (Sec.~\ref{sec:validation}).
+
+\subsection{Mean signal time}
+The mean signal time (Fig.~\ref{fig:mean}) follows the drift time from the track's closest approach.
+It is about 1.4~ns for tracks through the wire and rises to 13.9~ns ($\tfirst$) at half pitch. The
+rise is steepest near half pitch, where electrons pass through the low-field region between the wires.
+The CFD estimators are later by a nearly constant offset: 0.4--0.7~ns for the raw current and
+1.8--2.6~ns for the 5~ns filter. The latest event in the whole scan has $\tcfd = 23.9$~ns (raw), and the 99th
+percentile at half pitch is 20.6~ns (raw) and 21.8~ns (5~ns filter).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{mean_time_vs_distance.png}
+  \caption{Mean signal time after the muon crossing versus track distance from the wire, for each
+  estimator.}
+  \label{fig:mean}
+\end{figure}
+
+\subsection{Time distributions}
+Figure~\ref{fig:dist} shows the distributions of $\tfirst$ and of the raw-current CFD time. None of
+them is Gaussian. Each has a sharp early edge set by the drift time from the closest approach, and a
+long late tail. Near the wire the distribution is almost exponential. Further out a narrow peak
+develops, and at half pitch the peak broadens again. The origin of the tail is analysed in
+Sec.~\ref{sec:tail}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{time_distributions.png}
+  \caption{Distributions of the first-electron time (blue) and of the CFD time on the raw current
+  (orange) for each track distance (2000 events each).}
+  \label{fig:dist}
+\end{figure}
+
+\subsection{Time resolution}
+Figure~\ref{fig:res} and Table~\ref{tab:res} give the resolution versus track position. Every
+estimator shows the same shape. The resolution is worst for tracks through the wire, improves to a
+minimum at $d \approx 0.5$--0.7~mm, and degrades again at half pitch. The RMS is 1.5--2 times
+$\sixeight$, because the late tail dominates it.
+
+The ordering of the estimators is systematic. The first electron gives the ideal limit,
+$\sixeight = 0.58$--1.45~ns. The CFD on the raw current is 0.3--0.8~ns worse, because a small first
+avalanche (Polya, $\theta=0.5$) often fails to reach 20\,\% of the largest spike, and the CFD then
+fires on a later electron (Sec.~\ref{sec:tail}). Low-pass filtering worsens the resolution further,
+monotonically with $\tau$. The filtered peak grows with the total collected charge. That charge
+fluctuates with the number of clusters and the energy deposit, so the 20\,\% level corresponds to a
+varying number of avalanches. Near half pitch the estimators converge (1.45--2.1~ns), because there
+the arrival times themselves are spread out and dominate.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{resolution_vs_distance.png}
+  \caption{Time resolution versus track distance from the wire, for each estimator. Left: $\sixeight$
+  (central-68\,\% half width). Right: RMS. 2000 events per point, bootstrap errors.}
+  \label{fig:res}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Time resolution $\sixeight$ [ns] versus track distance (2000 events per point; bootstrap
+  errors 0.02--0.12~ns). The last column is the mean raw-current CFD time.}
+  \label{tab:res}
+  \begin{tabular}{c c c c c c c}
+    \toprule
+    $d$ [mm] & first electron & CFD raw & LP 0.5 ns & LP 2 ns & LP 5 ns & $\langle\tcfd\rangle$ raw [ns]\\
+    \midrule
+    0.0 & 1.25 & 2.03 & 2.71 & 3.24 & 3.39 & 2.08\\
+    0.1 & 0.90 & 1.62 & 2.41 & 2.88 & 3.14 & 1.96\\
+    0.2 & 0.75 & 1.42 & 2.05 & 2.60 & 2.78 & 2.73\\
+    0.3 & 0.63 & 1.15 & 1.65 & 2.20 & 2.56 & 3.64\\
+    0.4 & 0.61 & 1.09 & 1.52 & 2.05 & 2.30 & 4.71\\
+    0.5 & 0.59 & 1.04 & 1.38 & 1.78 & 2.11 & 5.83\\
+    0.6 & 0.58 & 0.91 & 1.28 & 1.83 & 2.12 & 7.05\\
+    0.7 & 0.66 & 0.99 & 1.31 & 1.78 & 2.06 & 8.47\\
+    0.8 & 0.76 & 1.13 & 1.45 & 1.96 & 2.27 & 10.29\\
+    0.9 & 1.45 & 1.77 & 1.88 & 2.12 & 2.10 & 14.54\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Origin of the late tail}
+\label{sec:tail}
+To identify the source of the tail, each event also records the position of the Heed cluster closest
+to a wire, the start point of every electron, and the start distance of the electron that arrives
+first.
+
+\paragraph{Cluster position.}
+The muon ionizes at about 3.5 clusters per mm, at random points along its path, so the gaps between
+clusters are exponentially distributed. The signal time is set by the cluster that happens to lie
+closest to the wire, and this is usually \emph{not} at the track's point of closest approach. No
+electron can start closer to the wire than $d$, which gives the hard early edge. A first cluster
+further along the track gives a longer drift and a later time, which gives the tail.
+Figure~\ref{fig:tailscatter} confirms this. For $d \le 0.8$~mm the first-electron time follows the
+start distance of that electron almost exactly, and the dashed line at $d$ is a hard lower bound. Near
+the wire the drift time rises steeply with distance, so the tail is longest there.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{tail_vs_cluster_distance.png}
+  \caption{First-electron time versus the start distance of the first-arriving electron from its
+  wire, one panel per track distance. The dashed line marks the track's closest approach $d$.}
+  \label{fig:tailscatter}
+\end{figure}
+
+Figure~\ref{fig:tailsplit} splits the distributions according to whether the closest cluster lies
+within 50~$\mu$m of the closest approach or beyond it. The core of each distribution comes from the
+first group and the tail from the second. Table~\ref{tab:tail} quantifies this. A tail event is
+defined as $t > \text{median} + 2\sixeight$ of the first group. For $d=0.1$--0.8~mm, 73--93\,\% of the
+tail events have their closest cluster more than 50~$\mu$m beyond $d$. At $d=0$, 84\,\% of tracks
+have no cluster within 50~$\mu$m of the wire, so the whole distribution is effectively the tail.
+
+\paragraph{Half pitch is different.}
+At $d=0.9$~mm only 23\,\% of the tail is related to the cluster position. Electrons that start at
+the same distance arrive several ns apart (Fig.~\ref{fig:tailscatter}, last panel). They cross the
+low-field region between the two wires, where small transverse displacements from diffusion change
+the drift path and which wire the electron reaches. Here the tail comes from transport rather than
+from ionization statistics.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{tail_split_by_cluster.png}
+  \caption{Time distributions at $d = 0$, 0.3, 0.6 and 0.9~mm, stacked by whether the closest
+  cluster lies within 50~$\mu$m of the track's closest approach (blue) or beyond it (orange). Top:
+  first electron. Bottom: CFD on the raw current.}
+  \label{fig:tailsplit}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contribution of the cluster position to the tail of the first-electron time. A tail event
+  has $t > \text{median} + 2\sixeight$ of the events whose closest cluster lies within 50~$\mu$m of
+  $d$.}
+  \label{tab:tail}
+  \begin{tabular}{c >{\centering\arraybackslash}p{4.2cm} c >{\centering\arraybackslash}p{4.2cm}}
+    \toprule
+    $d$ [mm] & fraction of events with cluster $>50~\mu$m beyond $d$ & tail fraction & fraction of tail events with cluster $>50~\mu$m beyond $d$\\
+    \midrule
+    0.0 & 0.84 & 0.84 & 0.99\\
+    0.1 & 0.47 & 0.49 & 0.93\\
+    0.2 & 0.34 & 0.34 & 0.89\\
+    0.3 & 0.29 & 0.27 & 0.90\\
+    0.4 & 0.23 & 0.24 & 0.85\\
+    0.5 & 0.20 & 0.19 & 0.84\\
+    0.6 & 0.18 & 0.17 & 0.81\\
+    0.7 & 0.15 & 0.16 & 0.76\\
+    0.8 & 0.14 & 0.14 & 0.73\\
+    0.9 & 0.14 & 0.06 & 0.23\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Gain fluctuations.}
+The CFD distributions have more tail than the first-electron ones. Figure~\ref{fig:gain} shows why.
+When the avalanche of the first electron is below about $0.6\,G$, it often stays below 20\,\% of the
+event peak, and the CFD fires on a later electron. The median delay is then 0.5--0.7~ns, with a tail
+of several ns. When the first avalanche is larger than $0.6\,G$, the CFD fires on the first electron.
+With $\theta=0.5$, about 40\,\% of avalanches fall below $0.6\,G$. Because a missed first electron
+can only delay the CFD, this effect adds only to the late side.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{cfd_delay_vs_gain.png}
+  \caption{Delay of the raw-current CFD time relative to the first-electron time, versus the gain of
+  the first-arriving electron relative to the mean gain (all distances pooled). Orange: median in bins
+  of gain.}
+  \label{fig:gain}
+\end{figure}
+
+\section{Validation and numerical checks}
+\label{sec:validation}
+
+\paragraph{Smoke test.}
+The program was first run with 10--30 events at a few positions. This found the gas-table attachment
+problem described in Sec.~\ref{sec:limits}: every electron was attached at its first step. Arrival
+times and drift times were checked to be physical, e.g.\ 6--18~ns for electrons starting 0.5~mm from
+the wire.
+
+\paragraph{Statistics.}
+The 100-events-per-point run requested in the plan agrees with the 2000-event run within its errors
+(Fig.~\ref{fig:checks}, left). With 100 events the statistical error on $\sixeight$ is 10--25\,\%,
+too large to resolve the shape of the curves for the filtered estimators. The program runs at
+0.03--0.1~s per event on one core, so 2000 events per point take about 2~min with one process per
+distance.
+
+\paragraph{Bin size.}
+The same 20\,000 events were rebuilt with 10~ps bins instead of 50~ps (Fig.~\ref{fig:checks},
+right). All filtered estimators and $\tfirst$ are unchanged. The raw-current CFD changes by up to
+10\,\% (e.g.\ 1.30 to 1.15~ns at $d=0.3$~mm), because its peak is a single $\sim$50~ps electron spike
+whose height depends on the binning. The raw-current CFD is therefore an optimistic,
+infinite-bandwidth limit rather than a stable observable.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{stat_and_bin.png}
+  \caption{Left: $\sixeight$ from 100 (open squares) and 2000 (filled circles) events per point.
+  Right: the same events with 50~ps and 10~ps bins. Only the raw-current CFD depends on the bin size.}
+  \label{fig:checks}
+\end{figure}
+
+\section{Assumptions and limitations}
+\label{sec:limits}
+\begin{itemize}
+  \item \textbf{No electronics and no noise.} The current is the ideal induced current. The low-pass
+        filters only stand in for a finite bandwidth. With noise and a real amplifier-shaper the
+        resolution will be worse, and gain and threshold will matter (walk). The CFD code is written
+        so that a leading-edge threshold or an analog delay-line CFD can be added.
+  \item \textbf{Attachment off.} With the coarse Ar/\co{} table (10 points, $2\times10^7$
+        collisions), \texttt{AvalancheMC} attached essentially every electron at its first step,
+        which is unphysical. Attachment in Ar/\co{} at these fields is small, and it was switched off.
+        A finer gas table would allow it to be switched back on.
+  \item \textbf{Gain model.} The Townsend coefficient of the same table, integrated along a drift
+        line, gives an unphysical gain of $\sim10^{38}$. The gain is therefore an independent Polya
+        model with an assumed $\theta = 0.5$, not a microscopic avalanche. The dependence of the CFD
+        results on $\theta$ has not yet been studied. A smaller $\theta$ (more small avalanches)
+        would widen the CFD distributions.
+  \item \textbf{Avalanche geometry.} All charge of an avalanche starts at one point,
+        $r_0 = a + 5~\mu$m, and the avalanche is instantaneous. The avalanche's spread in angle and
+        radius, and its tens-of-ps duration, are neglected. The choice of $r_0$ sets the size of the
+        electron spike (3.7\,\%), and with it the raw-current CFD. That sensitivity has not been
+        tested.
+  \item \textbf{Ion mobility.} \co$^+$ in pure \co{} is used as a stand-in for the Ar/\co{} mixture.
+        This only affects the slow ion signal, i.e.\ the filtered estimators.
+  \item \textbf{No space charge}, no magnetic field, and normal incidence only.
+\end{itemize}
+
+\section{Comparison with data}
+The plan includes a comparison with measured data. The analysis script overlays a reference set
+(\texttt{--data ref.csv} with columns \texttt{distance\_mm, sigma\_ns[, sigma\_err\_ns][, label]}) on
+the $\sixeight$ panel of Fig.~\ref{fig:res}. No reference data or published curve of TGC time
+resolution versus track position has been supplied yet, and a quick literature search did not find
+one for this gas and geometry. Any comparison should match the estimator to the measurement. A
+measurement with real front-end electronics is closest to the filtered CFD estimators, not to
+$\tfirst$ or the raw-current CFD.
+
+\section{Summary}
+\begin{itemize}
+  \item A standalone simulation of the TGC time resolution versus track position was built. It uses
+        Heed primary ionization, individual drift of every electron with diffusion, an independent
+        Polya gain per electron, Ramo induced-current templates, and a CFD.
+  \item In Ar/\co{} 70:30 at 1900~V the core resolution is 0.6--1.45~ns (first electron), 0.9--2.0~ns
+        (CFD, raw current) and 1.8--3.2~ns (CFD, 2~ns low-pass). It is best for tracks 0.5--0.7~mm
+        from the wire and worst for tracks through the wire and at half pitch.
+  \item The mean signal time rises from about 1.4 to 14~ns across the cell. No event in 20\,000
+        exceeds 24~ns.
+  \item The distributions are strongly non-Gaussian with a late tail. For $d \le 0.8$~mm the tail
+        comes mainly from the position of the closest cluster, and in the CFD it is lengthened by
+        small first avalanches. At half pitch it comes from transport through the low-field region.
+  \item Open items: the reference data for the comparison, a decision on the readout bandwidth to
+        use as the main result, and the sensitivity to $\theta$ and $r_0$.
+\end{itemize}
+
+\appendix
+\section{Reproducing the results}
+From \texttt{projects/tgc/timing} (build instructions in \texttt{README.md}), with
+\texttt{GARFIELD\_INSTALL} and \texttt{HEED\_DATABASE} set:
+\begin{verbatim}
+# 2000 events per point, one process per distance, then merge
+for d in 0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9; do
+  ./build/tgc_timing --out results/scan_2000ev_clusters/parts/d$d \
+      --n-events 2000 --distances $d --seed <777+i> &
+done; wait
+hadd results/scan_2000ev_clusters/timing.root \
+     results/scan_2000ev_clusters/parts/d*/timing.root
+python3 tools/analyze_timing.py   results/scan_2000ev_clusters/timing.root
+python3 tools/plot_cluster_tail.py results/scan_2000ev_clusters/timing.root
+python3 tools/plot_report_extras.py --main results/scan_2000ev_clusters \
+    --r100 results/scan_100ev --ref results/scan_2000ev \
+    --bin10 results/check_bin10ps --out results/report_figs
+\end{verbatim}
+The 100-event run uses \texttt{config/timing\_default.json} unchanged. The bin-size check uses the
+same config with \texttt{signal.bin\_ns = 0.01} and seed 777, as in \texttt{results/scan\_2000ev}.
+Python scripts need the miniforge environment (uproot, matplotlib).
+
+\end{document}

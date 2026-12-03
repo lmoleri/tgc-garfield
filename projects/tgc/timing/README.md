@@ -62,6 +62,9 @@ runs, start one process per distance with different seeds.
   - `waveforms_and_template.png`
 - `tools/plot_cluster_tail.py <root>`: plots of where the late tail comes from (closest-cluster
   position and the gain of the first avalanche).
+- `tools/plot_report_extras.py`: extra figures for `../docs/timing_report.tex` (one event per filter;
+  statistics and bin-size checks). The report is compiled from `docs/` with pdflatex and reads its
+  figures from `results/`.
 - `--data ref.csv` (`distance_mm,sigma_ns[,sigma_err_ns][,label]`) overlays measured points on
   the sigma68 panel.
 
