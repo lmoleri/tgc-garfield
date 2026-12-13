@@ -12,7 +12,7 @@ list(PREPEND CMAKE_PREFIX_PATH "${GARF_HINT}")
 find_package(ROOT REQUIRED COMPONENTS Core RIO Hist Tree)
 find_package(Garfield CONFIG REQUIRED)
 
-foreach(tgt make_gas_table tgc_timing)
+foreach(tgt make_gas_table tgc_timing electron_arrival)
   add_executable(${tgt} src/${tgt}.cc)
   target_include_directories(${tgt} PRIVATE ${CMAKE_SOURCE_DIR}/../third_party)
   target_link_libraries(${tgt} PRIVATE Garfield::Garfield ROOT::Core ROOT::RIO ROOT::Hist ROOT::Tree)

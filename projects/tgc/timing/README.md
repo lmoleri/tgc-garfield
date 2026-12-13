@@ -85,3 +85,25 @@ runs, start one process per distance with different seeds.
   Avalanche time development (tens of ps) is neglected.
 - The ion mobility is CO2+ in pure CO2, used as a stand-in for Ar:CO2.
 - There is a single track angle (normal incidence) and no magnetic field.
+
+## Sr-90 comparison
+Full write-up: `../docs/timing_report_v2.tex`, Section 7. The commands are in its appendix.
+The raw Tektronix files (`data/raw/`, 181 MB) and the measured Δt CSV (`data/sr90_delta_t_2000V.csv`) are kept locally, not in git.
+
+Configs:
+- `config/timing_sr90_2000V.json`: the timing config at 2000 V (d = 0–0.9 mm in 0.05 mm steps, 1.2 µs template).
+- `config/beta_geometry_sr90.json`: the scintillator / FR4 / gas stack for the beta source model.
+
+Programs and scripts:
+- `tgc_timing --tracks file.csv`: optional. Each row is a beta track (`x_mm, z_mm, dx, dy, dz, T_MeV, ...`) that starts at the cathode. Without the option, the output is unchanged.
+- `src/electron_arrival.cc`: single electrons released in the wire plane, uniform in distance from the wire. Their arrival times are plotted by `tools/plot_arrival.py`.
+- `tools/beta_source_mc.py`: Sr-90/Y-90 betas from a point source on one scintillator. It applies energy loss and multiple scattering, requires a hit in both scintillators, and writes the tracks at gas entry.
+- `tools/tekwfm_reader.py`: reads Tektronix WFM#003 files, including FastFrame.
+- `tools/readout_sim.py`:
+  - turns simulated arrivals into waveforms (charge template, one-pole CSP rise, amplitude scale, recorded noise, and optional baseline wander `--wander-sigma-mv/--wander-tau-ns`);
+  - applies the data analysis exactly (fixed 20 mV threshold, 3 consecutive samples, Savitzky–Golay filter, scintillator CFD reference);
+  - checks that this analysis reproduces the measured CSV event by event.
+  It needs scipy, which miniforge does not have, so run it in a venv.
+- `tools/compare_data.py`: fits the time offset, computes shape metrics, runs AD/KS/G-tests with bootstrap p-values, and draws overlay and Q–Q plots. It is numpy only.
+- `tools/offline_timing.py`: an older offline timer (10 % of max, no noise), used for stage 1 of the report.
+- `tools/plot_sr90_report.py`: makes the figures for Section 7 of the report.

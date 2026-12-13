@@ -1,0 +1,14 @@
+{
+  "_comment": "Sr-90 setup per Luca 2026-12-13: source attached to scintillator 1 (point source assumed, no collimation); scintillators 1 mm plastic, 10 mm across the wires (x) x 5 mm along them (z) (orientation '90 deg' assumed); each sits directly on the 1.6 mm cathode (FR4 assumed); 2.8 mm gas gap.",
+  "source_to_first_mm": 0.0,
+  "source_radius_mm": 0.0,
+  "scint_x_mm": 10.0,
+  "scint_z_mm": 5.0,
+  "layers": [
+    {"name": "sci1", "material": "polystyrene", "thickness_mm": 1.0, "gap_before_mm": 0.0},
+    {"name": "wall1", "material": "fr4", "thickness_mm": 1.6, "gap_before_mm": 0.0},
+    {"name": "gas", "material": "arco2", "thickness_mm": 2.8, "gap_before_mm": 0.0},
+    {"name": "wall2", "material": "fr4", "thickness_mm": 1.6, "gap_before_mm": 0.0},
+    {"name": "sci2", "material": "polystyrene", "thickness_mm": 1.0, "gap_before_mm": 0.0}
+  ]
+}

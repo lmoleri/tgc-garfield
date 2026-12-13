@@ -240,7 +240,7 @@ std::vector<double> ParseList(const std::string& s) {
 int main(int argc, char** argv) {
   std::string cfgPath = "config/timing_default.json", outDir;
   long nEvOverride = -1, seedOverride = -1;
-  std::string distOverride;
+  std::string distOverride, tracksFile;
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
     auto next = [&]() -> std::string {
@@ -252,6 +252,7 @@ int main(int argc, char** argv) {
     else if (a == "--n-events") nEvOverride = std::stol(next());
     else if (a == "--distances") distOverride = next();
     else if (a == "--seed") seedOverride = std::stol(next());
+    else if (a == "--tracks") tracksFile = next();
     else { std::cerr << "unknown arg " << a << "\n"; return 1; }
   }
   Cfg c = LoadCfg(cfgPath);
@@ -259,6 +260,31 @@ int main(int argc, char** argv) {
   if (seedOverride >= 0) c.seed = seedOverride;
   if (!distOverride.empty()) c.distancesMm = ParseList(distOverride);
   if (outDir.empty()) outDir = "results/timing";
+  // Optional external tracks (e.g. Sr-90 betas from tools/beta_source_mc.py): CSV with
+  // header x_mm,z_mm,dx,dy,dz,T_MeV[,isotope]. Each row is one event; the track enters the
+  // gap at y = -gap with x offset (x_mm folded into one wire cell around the reference wire)
+  // and the given direction (dy > 0) and kinetic energy, as an electron. Without --tracks the
+  // program is unchanged.
+  struct ExtTrack { double x, dx, dy, dz, tMeV; };
+  std::vector<ExtTrack> ext;
+  if (!tracksFile.empty()) {
+    std::ifstream tf(tracksFile);
+    if (!tf) throw std::runtime_error("cannot open " + tracksFile);
+    std::string line;
+    std::getline(tf, line);  // header
+    while (std::getline(tf, line)) {
+      std::stringstream ls(line);
+      std::string f;
+      std::vector<double> v;
+      for (int k = 0; k < 6 && std::getline(ls, f, ','); ++k) v.push_back(std::stod(f));
+      if (v.size() < 6) continue;
+      ext.push_back({v[0], v[2], v[3], v[4], v[5]});
+    }
+    if (nEvOverride > 0 && static_cast<std::size_t>(nEvOverride) < ext.size()) ext.resize(nEvOverride);
+    c.nEvents = static_cast<int>(ext.size());
+    c.distancesMm = {0.};
+    std::cout << "External tracks: " << ext.size() << " from " << tracksFile << "\n";
+  }
   fs::create_directories(outDir);
 
   // RNG: Garfield's own engine (drift, Heed) + std engine for gains.
@@ -293,7 +319,9 @@ int main(int argc, char** argv) {
   Sensor sensor;
   sensor.AddComponent(&cmp);
   const double xHalf = ((c.nWires - 1) / 2. + 1.) * c.pitchCm;
-  sensor.SetArea(-xHalf, -c.gapCm, -0.5, xHalf, c.gapCm, 0.5);
+  // inclined external tracks need room along the wires
+  const double zHalf = ext.empty() ? 0.5 : 3.0;
+  sensor.SetArea(-xHalf, -c.gapCm, -zHalf, xHalf, c.gapCm, zHalf);
 
   const double a = 0.5e-4 * c.wireDiamUm;
   const double xRef = WireX(c, c.refWire);
@@ -397,7 +425,19 @@ int main(int argc, char** argv) {
       arrT.clear(); arrG.clear(); arrWire.clear(); arrX0.clear(); arrY0.clear();
       rClosestCl = yClosestCl = rFirstE = NAN;
       nClusters = nElectrons = 0; eDep = 0.;
-      track.NewTrack(xTrack, -c.gapCm + 1e-6, 0., 0., 0., 1., 0.);
+      if (ext.empty()) {
+        track.NewTrack(xTrack, -c.gapCm + 1e-6, 0., 0., 0., 1., 0.);
+      } else {
+        const ExtTrack& e = ext[ev];
+        // fold the entry point into the cell of the reference wire: offset in [-p/2, p/2)
+        const double p = c.pitchCm * 10.;
+        const double off = std::fmod(std::fmod(e.x + 0.5 * p, p) + p, p) - 0.5 * p;
+        distMm = off;
+        track.SetParticle("e-");
+        track.SetKineticEnergy(e.tMeV * 1e6);
+        if (c.deltaTransport) track.EnableDeltaElectronTransport();
+        track.NewTrack(xRef + off * 0.1, -c.gapCm + 1e-6, 0., 0., e.dx, e.dy, e.dz);
+      }
       std::vector<std::pair<double, int>> arrivals;  // (time, template index)
       for (const auto& cl : track.GetClusters()) {
         ++nClusters;
